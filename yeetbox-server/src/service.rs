@@ -3,13 +3,13 @@ use crate::grpc::remotefs::{
     CommitTransactionArg, CommitTransactionResult, CopyArg, CopyResult, CreateLinkArg,
     CreateLinkResult, DeleteArg, DeleteManyArg, DeleteManyResult, DeleteResult, DownloadArg,
     DownloadResult, FileSystemEvent, GetAttributesArg, GetAttributesResult, GetAuditTrailArg,
-    GetAuditTrailResult, GetPresignedDownloadArg, GetPresignedDownloadResult,
-    GetPresignedUploadArg, GetPresignedUploadResult, GetServiceInfoArg, GetServiceInfoResult,
+    GetAuditTrailResult, GetServiceInfoArg, GetServiceInfoResult,
     ListArg, ListIncompleteUploadsArg, ListIncompleteUploadsResult, ListResult, MakeDirectoryArg,
     MakeDirectoryResult, MoveArg, MoveResult, PatchArg, PatchResult, SetAttributesArg,
     SetAttributesResult, StartTransactionArg, StartTransactionResult, UnlinkArg, UnlinkResult,
     UploadArg, UploadResult, WatchManyArg, WatchOnceArg, WatchOnceResult,
     GetAvailableSaslMechanismsResult, AuthenticateArg, AuthenticateResult,
+    Mechanism
 };
 use crate::{FileSystemServiceProvider, FileSystemService, Storage};
 
@@ -24,7 +24,18 @@ impl FileSystemService for FileSystemServiceProvider {
         tonic::Response<GetAvailableSaslMechanismsResult>,
         tonic::Status,
     > {
-        unimplemented!()
+        let authn = self.authn.lock().await;
+        let mechanisms = authn.get_auth_mechs().await
+            .into_iter()
+            .map(|m| Mechanism{
+                name: m,
+                ..Default::default()
+            })
+            .collect();
+        Ok(tonic::Response::new(GetAvailableSaslMechanismsResult {
+            mechanisms,
+            ..Default::default()
+        }))
     }
 
     async fn authenticate(
@@ -34,7 +45,11 @@ impl FileSystemService for FileSystemServiceProvider {
         tonic::Response<AuthenticateResult>,
         tonic::Status,
     > {
-        unimplemented!()
+        let req = request.into_inner();
+        let authn = self.authn.lock().await;
+        authn.attempt_authn(&req).await
+            .map(tonic::Response::new)
+            .map_err(|_| tonic::Status::internal("auth error"))
     }
 
     async fn watch_many(
@@ -122,20 +137,6 @@ impl FileSystemService for FileSystemServiceProvider {
         unimplemented!()
     }
 
-    async fn get_presigned_download(
-        &self,
-        request: tonic::Request<GetPresignedDownloadArg>,
-    ) -> std::result::Result<tonic::Response<GetPresignedDownloadResult>, tonic::Status> {
-        unimplemented!()
-    }
-
-    async fn get_presigned_upload(
-        &self,
-        request: tonic::Request<GetPresignedUploadArg>,
-    ) -> std::result::Result<tonic::Response<GetPresignedUploadResult>, tonic::Status> {
-        unimplemented!()
-    }
-
     async fn watch_once(
         &self,
         request: tonic::Request<WatchOnceArg>,
@@ -182,21 +183,21 @@ impl FileSystemService for FileSystemServiceProvider {
         &self,
         request: tonic::Request<StartTransactionArg>,
     ) -> std::result::Result<tonic::Response<StartTransactionResult>, tonic::Status> {
-        unimplemented!()
+        Err(tonic::Status::unimplemented("transactions not supported by this implementation"))
     }
 
     async fn commit_transaction(
         &self,
         request: tonic::Request<CommitTransactionArg>,
     ) -> std::result::Result<tonic::Response<CommitTransactionResult>, tonic::Status> {
-        unimplemented!()
+        Err(tonic::Status::unimplemented("transactions not supported by this implementation"))
     }
 
     async fn abort_transaction(
         &self,
         request: tonic::Request<AbortTransactionArg>,
     ) -> std::result::Result<tonic::Response<AbortTransactionResult>, tonic::Status> {
-        unimplemented!()
+        Err(tonic::Status::unimplemented("transactions not supported by this implementation"))
     }
 
     async fn create_link(

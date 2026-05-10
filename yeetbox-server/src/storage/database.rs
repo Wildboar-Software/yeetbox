@@ -4,8 +4,7 @@ use crate::grpc::remotefs::{
     CreateLinkArg, CreateLinkResult, DeleteArg, DeleteManyArg, DeleteManyResult, DeleteResult,
     DownloadArg, DownloadResult, FileSystemEvent, FileVersion, GetAttributesArg,
     GetAttributesResult, GetAuditTrailArg, GetAuditTrailResult, GetAvailableSaslMechanismsResult,
-    GetPresignedDownloadArg, GetPresignedDownloadResult, GetPresignedUploadArg,
-    GetPresignedUploadResult, GetServiceInfoArg, GetServiceInfoResult, ListArg,
+    GetServiceInfoArg, GetServiceInfoResult, ListArg,
     ListIncompleteUploadsArg, ListIncompleteUploadsResult, ListResult, MakeDirectoryArg,
     MakeDirectoryResult, MoveArg, MoveResult, PatchArg, PatchResult, SetAttributesArg,
     SetAttributesResult, StartTransactionArg, StartTransactionResult, UnlinkArg, UnlinkResult,
@@ -29,6 +28,7 @@ use crate::utils::{system_time_to_grpc_timestamp, unix_perms_to_u16};
 use redb::{Database, ReadOnlyTable, ReadableTable, Table, TableDefinition, WriteTransaction, Error as RedbError};
 use unicode_normalization::UnicodeNormalization;
 use crate::time64::{Time64, TIME64_UNKNOWN_TIME};
+use crate::types::{FileSystemId, StorageTierId, DEFAULT_STORAGE_TIER, ROOT_FSID};
 
 const FS_TABLE_NAME: &str = "fs_table";
 const SEQ_TABLE_NAME: &str = "seq";
@@ -65,33 +65,7 @@ const MINOR_VERSION_0: &str = "000000000000";
 /// limits that Tonic puts on message decoding sizes.
 const MAX_READ_SIZE: usize = 8 * 1024 * 1024;
 
-/**
- * Uses the upper 44 bits for seconds since the Unix Epoch.
- * Uses the lower 20 bits for nanoseconds.
- * (Because 20 bits can encode just over 1M values.)
- *
- * This gives you efficient conversion to protobuf timestamps
- * without multiplication or division, while still being able
- * to represent the foreseeable lifespan of human civilization,
- * and fitting this information in a single word.
- */
-// pub type time64 = u64;
-
 // pub const UNKNOWN_TIME: time64 = 0;
-
-pub type FileSystemId = u64;
-
-pub const ROOT_FSID: FileSystemId = 0;
-
-/**
- * I highly doubt it would ever be viable to define more than 2^16
- * storage tiers. Human users could never reason about that many
- * tiers or decide between them.
- */
-pub type StorageTierId = u16;
-
-// FIXME: Actually allow the user to request a storage tier and route the blob accordingly.
-pub const DEFAULT_STORAGE_TIER: StorageTierId = 0;
 
 // #[derive(bytemuck::NoUninit, Clone)]
 // #[repr(C)]
@@ -1234,6 +1208,7 @@ impl Storage for DatabaseStorage {
         }))
     }
 
+    // TODO: How do you track who owns what uploads? It seems like this is blocked on authn / authz.
     async fn list_incomplete_uploads(
         &self,
         request: tonic::Request<ListIncompleteUploadsArg>,
@@ -1241,26 +1216,14 @@ impl Storage for DatabaseStorage {
         unimplemented!()
     }
 
-    // TODO: I have to determine what the syntax of the URL is.
-    async fn get_presigned_download(
-        &self,
-        request: tonic::Request<GetPresignedDownloadArg>,
-    ) -> std::result::Result<tonic::Response<GetPresignedDownloadResult>, tonic::Status> {
-        unimplemented!()
-    }
-
-    // TODO: I have to determine what the syntax of the URL is.
-    async fn get_presigned_upload(
-        &self,
-        request: tonic::Request<GetPresignedUploadArg>,
-    ) -> std::result::Result<tonic::Response<GetPresignedUploadResult>, tonic::Status> {
-        unimplemented!()
-    }
-
+    // TODO: Where is WatchMany?
     async fn watch_once(
         &self,
         request: tonic::Request<WatchOnceArg>,
     ) -> std::result::Result<tonic::Response<WatchOnceResult>, tonic::Status> {
+        // Await message on broadcast (https://docs.rs/tokio/latest/tokio/sync/broadcast/index.html)
+        // Return if it matches
+        // Await singleshot for client disconnect to determine whether to cancel.
         unimplemented!()
     }
 
@@ -1309,21 +1272,21 @@ impl Storage for DatabaseStorage {
         &self,
         request: tonic::Request<StartTransactionArg>,
     ) -> std::result::Result<tonic::Response<StartTransactionResult>, tonic::Status> {
-        unimplemented!()
+        Err(tonic::Status::unimplemented("transactions not supported by this implementation"))
     }
 
     async fn commit_transaction(
         &self,
         request: tonic::Request<CommitTransactionArg>,
     ) -> std::result::Result<tonic::Response<CommitTransactionResult>, tonic::Status> {
-        unimplemented!()
+        Err(tonic::Status::unimplemented("transactions not supported by this implementation"))
     }
 
     async fn abort_transaction(
         &self,
         request: tonic::Request<AbortTransactionArg>,
     ) -> std::result::Result<tonic::Response<AbortTransactionResult>, tonic::Status> {
-        unimplemented!()
+        Err(tonic::Status::unimplemented("transactions not supported by this implementation"))
     }
 
     /* If no explicit version is supplied, this gets linked to the folder above

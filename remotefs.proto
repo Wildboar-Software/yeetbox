@@ -11,6 +11,7 @@ syntax = "proto3";
 
 package remotefs;
 
+import "google/protobuf/any.proto";
 import "google/protobuf/timestamp.proto";
 import "google/protobuf/empty.proto";
 
@@ -49,8 +50,6 @@ service FileSystemService {
     rpc Move (MoveArg) returns (MoveResult);
     rpc Copy (CopyArg) returns (CopyResult);
     rpc ListIncompleteUploads (ListIncompleteUploadsArg) returns (ListIncompleteUploadsResult);
-    rpc GetPresignedDownload (GetPresignedDownloadArg) returns (GetPresignedDownloadResult);
-    rpc GetPresignedUpload (GetPresignedUploadArg) returns (GetPresignedUploadResult);
     rpc WatchOnce (WatchOnceArg) returns (WatchOnceResult);
     rpc GetAttributes (GetAttributesArg) returns (GetAttributesResult);
     rpc SetAttributes (SetAttributesArg) returns (SetAttributesResult);
@@ -74,8 +73,6 @@ message StatelessRequest {
         MoveArg move = 6;
         CopyArg copy = 7;
         ListIncompleteUploadsArg listinc = 8;
-        GetPresignedDownloadArg psdown = 9;
-        GetPresignedUploadArg psup = 10;
         WatchOnceArg watch = 11;
         GetAttributesArg getattrs = 12;
         SetAttributesArg setattrs = 13;
@@ -95,8 +92,6 @@ message StatelessResponse {
         MoveResult move = 6;
         CopyResult copy = 7;
         ListIncompleteUploadsResult listinc = 8;
-        GetPresignedDownloadResult psdown = 9;
-        GetPresignedUploadResult psup = 10;
         WatchOnceResult watch = 11;
         GetAttributesResult getattrs = 12;
         SetAttributesResult setattrs = 13;
@@ -483,43 +478,6 @@ message TimeBand {
     google.protobuf.Timestamp endTime = 2;
 }
 
-message PresignedUrlPermissions {
-    TimeBand timeband = 1;
-    bool log = 3;
-    bool microstamp = 4;
-    repeated string fromSubnets = 5; // Authorized IP addresses, supporting CIDR notation.
-    repeated string userAgents = 6; // User-Agent globs. At least one must match the User-Agent header.
-
-    // If present, require client cert auth. Fields within place restrictions
-    // on what RDNs must be present within the DN.
-    //
-    // NOTE: When evaluating a DN, the highest up attribute value should never
-    // be overwritten, so that inferior CAs cannot create a user like
-    // C=SE,O=Bjog,C=US to bypass the C=US restriction, for instance.
-    optional DistinguishedNameRestrictions dn = 7;
-}
-
-message GetPresignedDownloadArg {
-    FileId target = 1;
-    PresignedUrlPermissions perms = 2;
-}
-
-message GetPresignedDownloadResult {
-    optional FileSystemError err = 1;
-    string url = 2;
-}
-
-message GetPresignedUploadArg {
-    FileId target = 1;
-    PresignedUrlPermissions perms = 2;
-    uint64 sizeLimit = 3;
-}
-
-message GetPresignedUploadResult {
-    optional FileSystemError err = 1;
-    string url = 2;
-}
-
 message WatchOnceArg {
     FileId target = 1;
 }
@@ -890,6 +848,85 @@ message UnlinkArg {
 
 message UnlinkResult {
     optional FileSystemError err = 1;
+}
+
+message PresignedUrlPermissions {
+    bool read = 1;
+    bool add = 2;
+    bool create = 3;
+    bool write = 4;
+    bool delete = 5;
+    bool shred = 6;
+    bool list = 7;
+    bool metadata = 8;
+    bool execute = 9;
+}
+
+message PresignedUrlMTLSConstraints {
+    bytes caSubjectKeyIdentifier = 1; // Name a specific CA that is expected.
+    bytes subjectKeyIdentifier = 2; // Name a specific subject key that is expected.
+
+    // If present, require client cert auth. Fields within place restrictions
+    // on what RDNs must be present within the DN.
+    //
+    // NOTE: When evaluating a DN, the highest up attribute value should never
+    // be overwritten, so that inferior CAs cannot create a user like
+    // C=SE,O=Bjog,C=US to bypass the C=US restriction, for instance.
+    optional DistinguishedNameRestrictions dn = 7;
+}
+
+message IPSubnet {
+    bytes sourceIp = 1; // 4 bytes for IPv4, 16 bytes for IPv6.
+    uint32 cidrPrefixLength = 2;
+}
+
+// Details of the request to log. These may be overridden by configuration.
+message PresignedUrlLoggingDemands {
+    bool sourceIp = 1; // source IP address
+    bool file = 2; // file accessed
+    bool dn = 3; // distinguished name
+    bool skid = 4; // subject key identifier
+    bool iser = 5; // issuer serial
+    bool agent = 6; // user agent string
+}
+
+// If set, perform a GeoIP lookup and make sure the following criteria are met.
+message GeoRestriction {
+    string c = 1;
+    string st = 2;
+    string l = 3;
+}
+
+message VersionSpan {
+    // TODO: I am not sure if I am supporting "minor" versions anymore.
+}
+
+enum Opinion {
+    PERMIT = 0;
+    REQUIRE = 1; // r
+    PROHIBIT = 2; // p
+}
+
+message GetPresignedUrlArg {
+    // The user will not control the version, signing alg, key, service ID, or URL ID.
+    TimeBand timeband = 1; // Validity times
+    optional PresignedUrlLoggingDemands log = 2; // Whether to log the request and what to log.
+    bool microstamp = 3; // Whether to microstamp any served files, if available for those file types.
+    optional IPSubnet sourceIp = 4;
+    optional PresignedUrlMTLSConstraints mtlsConstraints = 5;
+    string userAgent = 6; // User-Agent glob.
+    PresignedUrlPermissions permissions = 7;
+    SubtreeSpec subtree = 8;
+    optional VersionSpan versions = 9;
+    Opinion tor = 10;
+    Opinion i2p = 11;
+    Opinion vpn = 12;
+}
+
+message GetPresignedUrlResult {
+    string urlSuffix = 1;
+    bool loggingDemandsAccepted = 2; // Whether the server can and will log as requested.
+    bool geoRestrictionsAccepted = 3; // Whether the server can and will verify the geolocation.
 }
 
 // This API will not support lifecycles (For now). There is not a scalable / good way for the

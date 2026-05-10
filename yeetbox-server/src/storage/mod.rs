@@ -1,17 +1,14 @@
 pub mod database;
-// pub mod file;
 use crate::grpc::remotefs::{
     AbortTransactionArg, AbortTransactionResult, AppendArg, AppendResult,
     CommitTransactionArg, CommitTransactionResult, CopyArg, CopyResult, CreateLinkArg,
     CreateLinkResult, DeleteArg, DeleteManyArg, DeleteManyResult, DeleteResult, DownloadArg,
     DownloadResult, FileSystemEvent, GetAttributesArg, GetAttributesResult, GetAuditTrailArg,
-    GetAuditTrailResult, GetPresignedDownloadArg, GetPresignedDownloadResult,
-    GetPresignedUploadArg, GetPresignedUploadResult, GetServiceInfoArg, GetServiceInfoResult,
+    GetAuditTrailResult, GetServiceInfoArg, GetServiceInfoResult,
     ListArg, ListIncompleteUploadsArg, ListIncompleteUploadsResult, ListResult, MakeDirectoryArg,
     MakeDirectoryResult, MoveArg, MoveResult, PatchArg, PatchResult, SetAttributesArg,
     SetAttributesResult, StartTransactionArg, StartTransactionResult, UnlinkArg, UnlinkResult,
     UploadArg, UploadResult, WatchManyArg, WatchOnceArg, WatchOnceResult,
-    GetAvailableSaslMechanismsResult, AuthenticateArg, AuthenticateResult,
 };
 
 type WatchManyStream = tonic::codec::Streaming<FileSystemEvent>;
@@ -73,16 +70,6 @@ pub trait Storage {
         &self,
         request: tonic::Request<ListIncompleteUploadsArg>,
     ) -> std::result::Result<tonic::Response<ListIncompleteUploadsResult>, tonic::Status>;
-
-    async fn get_presigned_download(
-        &self,
-        request: tonic::Request<GetPresignedDownloadArg>,
-    ) -> std::result::Result<tonic::Response<GetPresignedDownloadResult>, tonic::Status>;
-
-    async fn get_presigned_upload(
-        &self,
-        request: tonic::Request<GetPresignedUploadArg>,
-    ) -> std::result::Result<tonic::Response<GetPresignedUploadResult>, tonic::Status>;
 
     async fn watch_once(
         &self,

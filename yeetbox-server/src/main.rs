@@ -1,3 +1,4 @@
+mod assn;
 mod authn;
 mod authz;
 mod config;
@@ -6,8 +7,12 @@ mod logging;
 mod service;
 mod storage;
 mod time64;
+mod types;
+mod url;
+mod user;
 mod utils;
 mod web;
+use assn::Association;
 use authn::Authenticator;
 use authz::Authorizer;
 use config::Config;
@@ -21,12 +26,18 @@ use tonic::{transport::Server, Request, Response, Status};
 // use warp::http::StatusCode;
 // use chrono::prelude::*;
 // use log::{debug, error, trace, warn};
-use std::sync::Arc;
-use tokio::sync::Mutex;
+use std::{collections::HashMap, os::unix::net::SocketAddr, sync::Arc};
+use tokio::sync::{Mutex, broadcast::{Sender, channel}};
 // use web::{LocationsPage, Props};
 // use std::convert::Infallible;
 // use std::rc::Rc;
 // use utils::grpc_timestamp_to_chrono;
+
+// TODO: This will be elaborated upon.
+#[derive(Clone)]
+pub struct FSEvent {
+
+}
 
 #[derive(Clone)]
 pub struct FileSystemServiceProvider {
@@ -34,6 +45,10 @@ pub struct FileSystemServiceProvider {
     pub authz: Arc<Mutex<dyn Authorizer + Send + Sync + 'static>>,
     pub storage: Arc<Mutex<dyn Storage + Send + Sync + 'static>>,
     pub config: Arc<Config>,
+    pub associations: HashMap<SocketAddr, Association>,
+
+    /// File system events are published here to provide watch functionality.
+    pub events: Sender<FSEvent>,
 }
 
 #[cfg(not(target_os = "wasi"))]
@@ -44,6 +59,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let authenticator = Arc::new(Mutex::new(authn::SimpleAuth::new()));
     let authorizer = Arc::new(Mutex::new(authz::simple::SimpleAuthz::new()));
     let storage = Arc::new(Mutex::new(DatabaseStorage::new()));
+    let (tx, rx) = channel(16);
     let fs_provider = FileSystemServiceProvider {
         authn: authenticator,
         authz: authorizer,
@@ -51,6 +67,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         config: Arc::new(Config {
             simple_auth: None,
         }),
+        associations: HashMap::new(),
+        events: tx,
     };
 
     let fs_server = FileSystemServiceServer::new(fs_provider);

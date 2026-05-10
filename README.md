@@ -107,7 +107,7 @@ organized in a less exportable manner.
   - [ ] ReDB (Less supported and stable, but written in Rust and looks great)
 - [ ] Operations
   - [x] GetAvailableSaslMechanisms
-  - [ ] Authenticate
+  - [x] Authenticate
   - [ ] WatchMany
   - [x] MakeDirectory
   - [x] Upload
@@ -120,8 +120,9 @@ organized in a less exportable manner.
   - [x] Move
   - [x] Copy
   - [ ] ListIncompleteUploads
-  - [ ] GetPresignedDownload
-  - [ ] GetPresignedUpload
+  - [ ] GetPresignedUrl
+    - The hard part about this will be verifying the permissions the user has
+      to what they are sharing.
   - [ ] WatchOnce
   - [ ] GetAttributes
   - [ ] SetAttributes
@@ -144,6 +145,11 @@ organized in a less exportable manner.
     - [ ] Rows and Columns Count
     - [ ] Field Names
   - [ ] Truncate (https://doc.rust-lang.org/nightly/std/fs/struct.File.html#method.set_len)
+- [ ] REST API
+  - [ ] Download
+  - [ ] Upload
+  - [ ] Patch
+  - [ ] Delete
 - [ ] Consolidate Appends / Patches
 - [ ] Do not increment version if hash is the same
 - [ ] `latest` per major version
@@ -253,20 +259,19 @@ hard-coded socket on which the server listens.
 - Algorithm
 - Credential / Key Used
 - Start and End times
-- Permissions (Taken from Azure's Blob Storage SAS)
+- Permissions
   - `r` read (`GET`)
-  - `a` add (`PATCH`?)
+  - `a` append (`PATCH`?)
   - `c` create (`PUT`)
   - `w` write (`PUT` / `POST`)
   - `d` delete (`DELETE`)
-  - `y` permanent delete (shred) (`DELETE`)
+  - `y` shred (`DELETE`)
   - `l` list (`GET`)
-  - `m` move
-  - `x` execute
-  - `o` ownership
-  - `p` permissions
-  - `i` immutability
-- Source IP
+  - `m` metadata (`HEAD`)
+  - `x` execute (Future feature: scripting to dynamically produce a file)
+- Source IP (`ip`)
+- Source Country (`c`)
+- Source State or Province (`st`)
 - Service Identifier (optional ULID)
 - mTLS options
   - CA / AuthorityKeyIdentifier
@@ -280,6 +285,7 @@ hard-coded socket on which the server listens.
 - length (this can be used to limit the size of uploads)
 - File Extensions (`exts=mp3,jpeg`)
 - Authorized metadata
+- URL ID (for revocation)
 
 The scheme and hostname will not be incorporated into the signature, because
 this promotes network agility. The server can be renamed or moved without

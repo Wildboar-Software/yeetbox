@@ -4,6 +4,7 @@ pub const TIME64_SEC_MASK: u64 = 0xFFFF_FFFF_FFF0_0000;
 pub const TIME64_NANOSEC_MASK: u64 = 0x0000_0000_000F_FFFF;
 pub const TIME64_UNKNOWN_TIME: Time64 = Time64(0);
 
+// FIXME: A nanosecond is a _billionth_ of a second!
 /**
  * This type represents a timestamp that has nanosecond precision, but still
  * fits in a 64-bit word and can represent a range of time covering thousands of

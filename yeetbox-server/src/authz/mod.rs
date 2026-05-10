@@ -4,8 +4,7 @@ use crate::grpc::remotefs::{
     CommitTransactionArg, CommitTransactionResult, CopyArg, CopyResult, CreateLinkArg,
     CreateLinkResult, DeleteArg, DeleteManyArg, DeleteManyResult, DeleteResult, DownloadArg,
     DownloadResult, FileSystemEvent, GetAttributesArg, GetAttributesResult, GetAuditTrailArg,
-    GetAuditTrailResult, GetPresignedDownloadArg, GetPresignedDownloadResult,
-    GetPresignedUploadArg, GetPresignedUploadResult, GetServiceInfoArg, GetServiceInfoResult,
+    GetAuditTrailResult, GetServiceInfoArg, GetServiceInfoResult,
     ListArg, ListIncompleteUploadsArg, ListIncompleteUploadsResult, ListResult, MakeDirectoryArg,
     MakeDirectoryResult, MoveArg, MoveResult, PatchArg, PatchResult, SetAttributesArg,
     SetAttributesResult, StartTransactionArg, StartTransactionResult, UnlinkArg, UnlinkResult,
@@ -103,22 +102,6 @@ pub trait Authorizer {
         &self,
         session: &Session,
         request: &tonic::Request<ListIncompleteUploadsArg>,
-    ) -> std::io::Result<bool> {
-        unimplemented!()
-    }
-
-    async fn is_authz_get_presigned_download(
-        &self,
-        session: &Session,
-        request: &tonic::Request<GetPresignedDownloadArg>,
-    ) -> std::io::Result<bool> {
-        unimplemented!()
-    }
-
-    async fn is_authz_get_presigned_upload(
-        &self,
-        session: &Session,
-        request: &tonic::Request<GetPresignedUploadArg>,
     ) -> std::io::Result<bool> {
         unimplemented!()
     }
